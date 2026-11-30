@@ -20,6 +20,8 @@ import { AdminStaffController } from "./people/admin-staff.controller.js";
 import { AdminSiteImagesController } from "./site-images/admin-site-images.controller.js";
 import { AdminTeamsController } from "./teams/admin-teams.controller.js";
 import { AdminTeamsService } from "./teams/admin-teams.service.js";
+import { AdminUsersController } from "./users/admin-users.controller.js";
+import { AdminUsersService } from "./users/admin-users.service.js";
 
 @Module({
   imports: [
@@ -43,11 +45,13 @@ import { AdminTeamsService } from "./teams/admin-teams.service.js";
     AdminStaffController,
     AdminHighlightsController,
     AdminSiteImagesController,
+    AdminUsersController,
   ],
   providers: [
     AdminTeamsService,
     AdminCompetitionsService,
     AdminMatchesService,
+    AdminUsersService,
   ],
 })
 export class AdminModule {}
