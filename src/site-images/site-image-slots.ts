@@ -4,6 +4,7 @@ export const SITE_IMAGE_KEYS = [
   "about_hero",
   "about_milestone",
   "contact_hero",
+  "team_speed",
 ] as const;
 
 export type SiteImageKey = (typeof SITE_IMAGE_KEYS)[number];
