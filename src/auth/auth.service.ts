@@ -1,15 +1,15 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from "node:crypto";
 import {
   BadRequestException,
   HttpException,
   HttpStatus,
   Injectable,
   UnauthorizedException,
-} from '@nestjs/common';
-import { PrismaService } from '../prisma/prisma.service.js';
-import type { AuthUser } from './auth.types.js';
-import { FailureLimiter } from './failure-limiter.js';
-import { dummyHash, hashPassword, verifyPassword } from './password.js';
+} from "@nestjs/common";
+import { PrismaService } from "../prisma/prisma.service.js";
+import type { AuthUser } from "./auth.types.js";
+import { FailureLimiter } from "./failure-limiter.js";
+import { dummyHash, hashPassword, verifyPassword } from "./password.js";
 
 const SESSION_DAYS = 7;
 const SESSION_MS = SESSION_DAYS * 24 * 60 * 60 * 1000;
@@ -18,7 +18,7 @@ const IP_MAX_FAILURES = 20; // per address
 const FAILURE_WINDOW_MS = 15 * 60 * 1000;
 
 const hashToken = (token: string) =>
-  createHash('sha256').update(token).digest('hex');
+  createHash("sha256").update(token).digest("hex");
 
 @Injectable()
 export class AuthService {
@@ -26,7 +26,12 @@ export class AuthService {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  async login(email: string, password: string, ip: string, userAgent?: string) {
+  async login(
+    email: string,
+    password: string,
+    ip: string,
+    userAgent?: string,
+  ) {
     const accountKey = `acct:${ip}|${email}`;
     const ipKey = `ip:${ip}`;
 
@@ -35,7 +40,7 @@ export class AuthService {
       this.limiter.isBlocked(ipKey, IP_MAX_FAILURES)
     ) {
       throw new HttpException(
-        'Too many failed attempts. Try again in a few minutes.',
+        "Too many failed attempts. Try again in a few minutes.",
         HttpStatus.TOO_MANY_REQUESTS,
       );
     }
@@ -52,12 +57,12 @@ export class AuthService {
     if (!user || !user.active || !valid) {
       this.limiter.recordFailure(accountKey);
       this.limiter.recordFailure(ipKey);
-      throw new UnauthorizedException('Invalid email or password.');
+      throw new UnauthorizedException("Invalid email or password.");
     }
 
     this.limiter.clear(accountKey);
 
-    const token = randomBytes(32).toString('base64url');
+    const token = randomBytes(32).toString("base64url");
     const expiresAt = new Date(Date.now() + SESSION_MS);
 
     await this.prisma.session.deleteMany({
@@ -101,7 +106,8 @@ export class AuthService {
     await this.prisma.session.deleteMany({ where: { id: sessionId } });
   }
 
-  // Changing the password ends every other session of that user.
+  // Changing the password ends every other session of that user, and ends the
+  // "temporary password" state.
   async changePassword(
     userId: string,
     sessionId: string,
@@ -110,17 +116,20 @@ export class AuthService {
   ) {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user || !(await verifyPassword(currentPassword, user.passwordHash))) {
-      throw new BadRequestException('Current password is incorrect.');
+      throw new BadRequestException("Current password is incorrect.");
     }
     if (currentPassword === newPassword) {
       throw new BadRequestException(
-        'Choose a new password that is different from the current one.',
+        "Choose a new password that is different from the current one.",
       );
     }
 
     await this.prisma.user.update({
       where: { id: userId },
-      data: { passwordHash: await hashPassword(newPassword) },
+      data: {
+        passwordHash: await hashPassword(newPassword),
+        mustChangePassword: false,
+      },
     });
     await this.prisma.session.deleteMany({
       where: { userId, id: { not: sessionId } },
@@ -131,13 +140,15 @@ export class AuthService {
     id: string;
     email: string;
     name: string;
-    role: 'admin' | 'editor';
+    role: "admin" | "editor";
+    mustChangePassword: boolean;
   }): AuthUser {
     return {
       id: user.id,
       email: user.email,
       name: user.name,
       role: user.role,
+      mustChangePassword: user.mustChangePassword,
     };
   }
 }
