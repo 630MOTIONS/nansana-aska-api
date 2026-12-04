@@ -25,6 +25,7 @@ model Enquiry {
   subject      String?
   message      String
   consent      Boolean
+  handledAt    DateTime?
   createdAt    DateTime    @default(now())
 
   @@index([createdAt])
