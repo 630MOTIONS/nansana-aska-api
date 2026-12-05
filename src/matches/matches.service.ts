@@ -3,15 +3,36 @@ import { Prisma } from "../generated/prisma/client.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { ListMatchesDto } from "./dto/list-matches.dto.js";
 
+const teamSelect = {
+  slug: true,
+  name: true,
+  isOurs: true,
+  logo: { select: { updatedAt: true } },
+} satisfies Prisma.TeamSelect;
+
 const matchInclude = {
   competition: {
     select: { slug: true, name: true, season: true, squad: true },
   },
-  homeTeam: { select: { slug: true, name: true, isOurs: true } },
-  awayTeam: { select: { slug: true, name: true, isOurs: true } },
+  homeTeam: { select: teamSelect },
+  awayTeam: { select: teamSelect },
 } satisfies Prisma.MatchInclude;
 
 type MatchWithTeams = Prisma.MatchGetPayload<{ include: typeof matchInclude }>;
+type TeamRow = MatchWithTeams["homeTeam"];
+
+// The logo address changes whenever a logo is replaced, so browsers never keep
+// showing an old one.
+function toTeamDto(team: TeamRow) {
+  return {
+    slug: team.slug,
+    name: team.name,
+    isOurs: team.isOurs,
+    logoUrl: team.logo
+      ? `/teams/${team.slug}/logo?v=${team.logo.updatedAt.getTime()}`
+      : null,
+  };
+}
 
 function toMatchDto(match: MatchWithTeams) {
   const hasScore = match.homeScore !== null && match.awayScore !== null;
@@ -26,8 +47,8 @@ function toMatchDto(match: MatchWithTeams) {
       ? { home: match.homeScore as number, away: match.awayScore as number }
       : null,
     competition: match.competition,
-    home: match.homeTeam,
-    away: match.awayTeam,
+    home: toTeamDto(match.homeTeam),
+    away: toTeamDto(match.awayTeam),
   };
 }
 
